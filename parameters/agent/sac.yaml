@@ -2,7 +2,7 @@
 
 agent:
   name: sac
-  _target_: agent.sac.SAC
+  _target_: Sources.algos.sac.SAC
   obs_dim: ??? # to be specified later
   action_dim: ??? # to be specified later
 

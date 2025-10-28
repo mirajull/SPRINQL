@@ -7,5 +7,6 @@ wandb
 opencv-python
 gym
 gymnasium
+mujoco
 mujoco-py
 h5py

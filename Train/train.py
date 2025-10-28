@@ -78,7 +78,7 @@ def get_dataset(args):
         
     return expert_buffer, shift, scale
 
-@hydra.main(config_path="../parameters", config_name="config")
+@hydra.main(config_path="../parameters", config_name="config", version_base=None)
 def main(cfg: DictConfig):
     """
     Main function for training the SPRINQL model.
@@ -101,6 +101,18 @@ def main(cfg: DictConfig):
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
     device = torch.device(args.device)
+    # Initialize Weights & Biases for experiment tracking
+    try:
+        wandb_project = args.exp_name if getattr(args, 'exp_name', '') else 'SPRINQL'
+        wandb.init(
+            project=wandb_project,
+            name=run_name,
+            config=OmegaConf.to_container(args, resolve=True),
+            reinit=True,
+        )
+        print(f"wandb initialized: project={wandb_project}, name={run_name}")
+    except Exception as e:
+        print(f"W&B init failed: {e}. Proceeding without W&B logging.")
     if device.type == 'cuda' and torch.cuda.is_available() and args.cuda_deterministic:
         print('CUDA deterministic')
         torch.backends.cudnn.benchmark = False
@@ -123,6 +135,11 @@ def main(cfg: DictConfig):
         info = {}
         if learn_steps == LEARN_STEPS:
             print('Finished!')
+            try:
+                if wandb.run is not None:
+                    wandb.finish()
+            except Exception:
+                pass
             return
         train_info = agent.update(expert_buffer, learn_steps)
         info.update(train_info)
@@ -148,6 +165,12 @@ def main(cfg: DictConfig):
             except:
                 print(f'Step {learn_steps}:',info)
         learn_steps += 1
+    # Finish W&B run when loop exits normally
+    try:
+        if wandb.run is not None:
+            wandb.finish()
+    except Exception:
+        pass
   
 if __name__ == '__main__':
     main()

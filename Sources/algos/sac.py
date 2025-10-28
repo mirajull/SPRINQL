@@ -5,6 +5,9 @@ import torch.nn.functional as F
 from torch.optim import Adam
 import hydra
 
+from Sources.algos.critic import DoubleQCritic
+from Sources.algos.actor import DiagGaussianActor
+
 from Sources.utils.utils import soft_update
 
 
@@ -54,13 +57,32 @@ class SAC(object):
         self.actor_update_frequency = agent_cfg.actor_update_frequency
         self.critic_target_update_frequency = agent_cfg.critic_target_update_frequency
 
-        self.critic = hydra.utils.instantiate(agent_cfg.critic_cfg, args=args).to(self.device)
+        # Instantiate critic networks directly to avoid Hydra target/path issues
+        self.critic = DoubleQCritic(
+            obs_dim=obs_dim,
+            action_dim=action_dim,
+            hidden_dim=agent_cfg.critic_cfg.hidden_dim,
+            hidden_depth=agent_cfg.critic_cfg.hidden_depth,
+            args=args,
+        ).to(self.device)
 
-        self.critic_target = hydra.utils.instantiate(agent_cfg.critic_cfg, args=args).to(
-            self.device)
+        self.critic_target = DoubleQCritic(
+            obs_dim=obs_dim,
+            action_dim=action_dim,
+            hidden_dim=agent_cfg.critic_cfg.hidden_dim,
+            hidden_depth=agent_cfg.critic_cfg.hidden_depth,
+            args=args,
+        ).to(self.device)
         self.critic_target.load_state_dict(self.critic.state_dict())
 
-        self.actor = hydra.utils.instantiate(agent_cfg.actor_cfg).to(self.device)
+        # Instantiate actor directly
+        self.actor = DiagGaussianActor(
+            obs_dim=obs_dim,
+            action_dim=action_dim,
+            hidden_dim=agent_cfg.actor_cfg.hidden_dim,
+            hidden_depth=agent_cfg.actor_cfg.hidden_depth,
+            log_std_bounds=agent_cfg.actor_cfg.log_std_bounds,
+        ).to(self.device)
 
         self.log_alpha = torch.tensor(np.log(agent_cfg.init_temp)).to(self.device)
         self.log_alpha.requires_grad = True
